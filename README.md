@@ -65,7 +65,7 @@ python -m billing --records 100000 --vendors 24
 streamlit run dashboard.py
 ```
 
-The CLI writes `data/demo.db`, `artifacts/summary.json`, and `artifacts/dispute-evidence.xlsx`. Generated data and outputs are ignored by Git. The Streamlit dashboard generates an independent cached sample using the same seed; open the local URL printed by Streamlit.
+The CLI writes `data/demo.db`, `artifacts/summary.json`, and `artifacts/dispute-evidence.xlsx`. Generated data and outputs are ignored by Git. The Streamlit dashboard starts with a fast 10,000-line sample; choose 100,000 lines in the sidebar for the full benchmark. Excel export is prepared on demand to reduce initial load and memory consumption. Open the local URL printed by Streamlit.
 
 To audit an existing local database without regenerating it:
 

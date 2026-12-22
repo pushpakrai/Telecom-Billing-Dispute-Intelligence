@@ -1,6 +1,6 @@
 """Finance audit workspace; public mode uses synthetic data only."""
 from pathlib import Path
-from datetime import date, timezone, datetime
+from datetime import timezone, datetime
 from threading import Lock
 from tempfile import TemporaryDirectory
 import json
@@ -44,9 +44,14 @@ def demo_report(record_count):
             initialize(db)
             generate(db, record_count, 24)
             rows, summary = audit(db)
-        workbook = export_workbook(rows, summary, Path(tmp) / "evidence.xlsx").read_bytes()
     # Flagged rows only: the dashboard doesn't need to retain clean evidence.
-    return pd.DataFrame(r for r in rows if r["finding"] != "OK"), summary, workbook
+    return pd.DataFrame(r for r in rows if r["finding"] != "OK"), summary
+
+
+@st.cache_data(max_entries=1, show_spinner="Preparing the Excel evidence workbook…")
+def prepare_workbook(size, _flagged, summary):
+    with TemporaryDirectory() as tmp:
+        return export_workbook(_flagged.to_dict("records"), summary, Path(tmp) / "evidence.xlsx").read_bytes()
 
 
 @st.cache_resource
@@ -70,15 +75,15 @@ def ai_review(size, summary):
 
 with st.sidebar:
     st.header("Audit workspace")
-    size = st.selectbox("Synthetic invoice lines", [10000, 50000, 100000], index=2)
-    st.caption("24 fictional vendors · Jan–Apr 2026 · seed 42")
+    size = st.selectbox("Synthetic invoice lines", [10000, 50000, 100000], index=0)
+    st.caption("24 fictional vendors · Jan–Apr 2026 · seed 42. Choose 100K for the full benchmark.")
     st.divider()
     st.markdown("**Analysis mode**")
     configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
     st.caption("✨ Gemini configured" if configured else "Local SQL · Gemini not configured")
     st.info("Synthetic records only. No real NECA/LERG data, live billing or confirmed recoveries.")
 
-df, summary, workbook = demo_report(size)
+df, summary = demo_report(size)
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("Invoice lines", f"{summary['records']:,}")
 col2.metric("Vendors", summary["vendors"])
@@ -100,7 +105,12 @@ with overview:
         st.bar_chart(vendor_df.sort_values("Potential USD", ascending=False).head(10), x="vendor", y="Potential USD", color="#62DFD0")
     st.markdown("#### Evidence exports")
     a, b = st.columns(2)
-    a.download_button("⬇ Excel dispute evidence", workbook, "dispute-evidence.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
+    if a.button("Prepare Excel evidence", width="stretch"):
+        st.session_state["excel_size"] = size
+        st.session_state["excel_bytes"] = prepare_workbook(size, df, summary)
+    if st.session_state.get("excel_size") == size and "excel_bytes" in st.session_state:
+        a.download_button("⬇ Download Excel evidence", st.session_state["excel_bytes"], "dispute-evidence.xlsx",
+                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
     b.download_button("Download summary JSON", json.dumps(summary, indent=2), "summary.json", "application/json", width="stretch")
 
 with explorer:

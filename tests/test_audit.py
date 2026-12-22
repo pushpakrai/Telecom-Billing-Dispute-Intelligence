@@ -119,7 +119,7 @@ def test_dashboard_renders():
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard.py",default_timeout=90).run()
     assert not app.exception
     assert app.metric[0].label=="Invoice lines"
-    assert app.metric[0].value=="100,000"
+    assert app.metric[0].value=="10,000"
     assert app.metric[1].value=="24"
 
 
