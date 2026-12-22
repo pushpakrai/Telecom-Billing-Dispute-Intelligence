@@ -61,7 +61,7 @@ view = filtered[["line_id","vendor","invoice_no","contract_id","finding","billed
 for field in ("billed_cents","expected_cents","potential_recovery_cents"):
     view[field.replace("_cents","_USD")] = view.pop(field)/100
 st.caption(f"{len(view):,} matched findings; export includes the complete audit.")
-st.dataframe(view,hide_index=True,use_container_width=True)
+st.dataframe(view,hide_index=True,width="stretch")
 st.download_button("⬇ Excel dispute evidence",workbook,"dispute-evidence.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 st.download_button("Download summary JSON",json.dumps(summary,indent=2),"summary.json","application/json")
 st.warning("Analyst review required. A flagged line is not a confirmed refund or actual cost recovery.")

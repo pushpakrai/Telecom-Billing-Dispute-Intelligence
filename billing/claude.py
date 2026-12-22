@@ -12,7 +12,7 @@ def narrative(summary, *, api_key=None, model=None, post=requests.post):
     # Avoid vendor identifiers, raw invoices, contracts, and free-text data.
     aggregate = {key: summary[key] for key in ("records","vendors","findings","total_billed_cents","potential_recovery_cents")}
     r = post("https://api.anthropic.com/v1/messages",
-             headers={"x-api-key":api_key,"anthropic-version":"2023-06-01","content-type":"application/json"},
+             headers={"x-api-key":api_key,"anthropic-version":"2026-10-21","content-type":"application/json"},
              json={"model":model,"max_tokens":500,
                    "system":"Draft a concise finance review summary of aggregate telecom audit findings. Amounts are USD cents. Do not claim confirmed savings or add new numerical facts. Recommend human verification of potential disputes. The dataset may be synthetic.",
                    "messages":[{"role":"user","content":json.dumps(aggregate)}]},timeout=(5,30))
