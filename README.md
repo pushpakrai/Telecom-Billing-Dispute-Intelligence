@@ -1,6 +1,6 @@
 # 📡 TelcoResolve — Telecom Billing Dispute Intelligence
 
-A finance-focused telecom invoice audit and dispute evidence platform built with **Python, SQL, KNIME integration, Claude AI (optional), Excel and Streamlit**.
+A finance-focused telecom invoice audit and dispute evidence platform built with **Python, SQL, KNIME integration, Google Gemini (optional), Excel and Streamlit**.
 
 TelcoResolve reconciles invoice lines against effective-dated vendor contracts and fictional route/rate-zone reference records. It detects potential billing exceptions, calculates non-overlapping recovery candidates, and produces an analyst-reviewable evidence workbook.
 
@@ -17,7 +17,7 @@ TelcoResolve reconciles invoice lines against effective-dated vendor contracts a
 | Evidence reporting | Excel overview, per-vendor metrics and flagged invoice evidence with contract identifiers |
 | Finance dashboard | Streamlit KPI cards, finding distribution, vendor breakdown, filtered evidence and download |
 | KNIME integration | Two-output Python Script node adapter for evidence and vendor summaries |
-| Claude AI | Explicit opt-in aggregate narrative; no raw invoice details or vendor identifiers sent |
+| ✨ Google Gemini | Optional live aggregate review from numeric counts only; deterministic local review always available |
 | Quality assurance | Pytest, Streamlit rendering test and CI-generated synthetic evidence artifacts |
 
 ## 🏗️ Workflow
@@ -31,7 +31,7 @@ flowchart TD
     E --> F["Rule classification and recovery calculation"]
     F --> G["Excel evidence and dashboard"]
     F --> H["KNIME output tables"]
-    F --> I["Optional Claude aggregate summary"]
+    F --> I["Optional Gemini aggregate summary"]
 ```
 
 ## 📊 Reproducible synthetic benchmark
@@ -89,15 +89,28 @@ python -m billing --db data/authorized.db --import-dir ./data/authorized-input -
 
 Use NECA/LERG data only if you have an appropriate license and have transformed it into the application schema. The bundled synthetic reference is not actual LERG routing, NECA tariff data, or a substitute for authoritative telecommunications references. No live data access or licensed ingestion connector is included.
 
-## 🧠 Optional Claude AI narrative
+## ✨ Live Gemini and offline review
 
-Set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` privately in your environment. Then run:
+The dashboard includes a dedicated AI review tab. The local review uses the exact SQL totals without any model. For a live narrative, configure `GEMINI_API_KEY` in your private shell or hosting environment. The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`.
 
 ```bash
-python -m billing --existing --claude
+python -m billing --existing --gemini
 ```
 
-This sends aggregate numeric findings only and writes `artifacts/claude-review.txt`. It does not change SQL findings, approve disputes or claim confirmed savings. Calls can incur fees; review AI-written text before sharing. No live Claude call is required for the benchmark or tests. See the [Claude Messages API](https://platform.claude.com/docs/en/api/messages/create).
+The CLI saves a local `offline-review.txt` and (only when explicitly requested) a `gemini-review.txt`. The dashboard's Gemini button sends only allowlisted numeric aggregate counts and amounts: no invoice lines, contracts, vendor names or raw customer data. AI text is supplementary, not authoritative or a substitute for the SQL evidence. The legacy `--claude` option remains available for users with their own Anthropic credentials.
+
+Google offers eligible free-tier text generation; verify actual project eligibility, model availability and usage in [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing). Free-tier requests may be used to improve Google products. Do not send confidential data or enable paid billing if you intend to remain on the free tier. On the public dashboard, live requests are opt-in, cached and capped at ten per day per running process (not a provider billing cap).
+
+## 🌐 Cloud deployment
+
+Use the supplied Dockerfile or Render Blueprint. The Blueprint requests a free web instance, tracks `main`, and uses Streamlit's health endpoint.
+
+```bash
+docker build -t telcoresolve .
+docker run --rm -p 10000:10000 telcoresolve
+```
+
+Open http://localhost:10000. On Render, configure `GEMINI_API_KEY` privately in Environment Variables; never commit the actual value. The public service only handles generated fictional invoices, not arbitrary uploads or sensitive customer records. A free instance can spin down and reset; model quotas and provider charges are independent of the hosting plan.
 
 ## 🔗 KNIME
 
@@ -106,11 +119,11 @@ See [KNIME setup](knime/README.md) for the Python Script node adapter and two ou
 ## 📁 Repository structure
 
 ```text
-billing/       Python generation, ingestion, audit, export and Claude client
+billing/       Python generation, ingestion, audit, export and Gemini and legacy Claude clients
 sql/           Normalized schema, indexes and reconciliation query
 knime/         Python Script node adapter and setup instructions
 tests/         Regression tests for SQL, currency, Excel, CLI and dashboard
-dashboard.py   Local Streamlit finance workspace
+dashboard.py   Local responsive dark-theme Streamlit finance workspace
 .github/       CI workflow and benchmark evidence artifacts
 ```
 

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: telcoresolve-pushpak
+    runtime: docker
+    plan: free
+    branch: main
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
