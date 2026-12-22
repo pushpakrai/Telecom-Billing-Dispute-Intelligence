@@ -18,7 +18,9 @@ def main():
     parser.add_argument("--seed",type=int,default=42)
     parser.add_argument("--import-dir",help="Authorized CSV directory; never upload confidential files to GitHub.")
     parser.add_argument("--existing",action="store_true",help="Audit an existing database without replacing source tables.")
-    parser.add_argument("--claude",action="store_true",help="Opt-in to a paid Claude summary of numeric aggregate results.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--gemini",action="store_true",help="Opt in to a Gemini summary of numeric aggregates.")
+    group.add_argument("--claude",action="store_true",help="Opt-in to a paid Claude summary of numeric aggregate results.")
     args = parser.parse_args()
     if args.existing and args.import_dir: parser.error("--existing and --import-dir conflict")
     db, output = Path(args.db),Path(args.output)
@@ -34,6 +36,11 @@ def main():
     summary["dataset"] = "synthetic" if not args.existing and not args.import_dir else "user-supplied or existing"
     export_workbook(rows,summary,output/"dispute-evidence.xlsx")
     (output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
+    from billing.gemini import offline_summary
+    (output/"offline-review.txt").write_text(offline_summary(summary), encoding="utf-8")
+    if args.gemini:
+        from billing.gemini import narrative
+        (output/"gemini-review.txt").write_text(narrative(summary), encoding="utf-8")
     if args.claude:
         from billing.claude import narrative
         (output/"claude-review.txt").write_text(narrative(summary),encoding="utf-8")

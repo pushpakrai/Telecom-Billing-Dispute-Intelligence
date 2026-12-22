@@ -121,3 +121,28 @@ def test_dashboard_renders():
     assert app.metric[0].label=="Invoice lines"
     assert app.metric[0].value=="100,000"
     assert app.metric[1].value=="24"
+
+
+def test_gemini_aggregate_only_and_offline_summary(database):
+    from billing.gemini import narrative as gemini, offline_summary
+    with connect(database) as db:
+        _, summary = audit(db)
+    def post(url, **kwargs):
+        assert url.startswith("https://generativelanguage.googleapis.com/")
+        assert "test-placeholder" not in url and kwargs["headers"]["x-goog-api-key"] == "test-placeholder"
+        assert "V001" not in str(kwargs["json"]) and "vendors_summary" not in str(kwargs["json"])
+        assert kwargs["allow_redirects"] is False
+        return SimpleNamespace(ok=True, json=lambda: {"candidates": [
+            {"finishReason":"STOP","content":{"parts":[{"text":"Verify potential disputes."}]}}]})
+    assert gemini(summary, api_key="test-placeholder", post=post) == "Verify potential disputes."
+    assert "1,000" in offline_summary(summary) and "not confirmed savings" in offline_summary(summary)
+
+
+def test_gemini_errors_are_safe(database):
+    from billing.gemini import narrative as gemini
+    with connect(database) as db:
+        _, summary = audit(db)
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        gemini(summary, api_key="test-placeholder", post=lambda *a, **k: SimpleNamespace(ok=False, status_code=429))
+    with pytest.raises(RuntimeError, match="blocked"):
+        gemini(summary, api_key="test-placeholder", post=lambda *a, **k: SimpleNamespace(ok=True, json=lambda: {"promptFeedback":{"blockReason":"SAFETY"}}))
